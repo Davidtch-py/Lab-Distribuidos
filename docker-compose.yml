@@ -1,0 +1,42 @@
+version: '3.8'
+
+services:
+  sftp-server:
+    image: atmoz/sftp:latest
+    container_name: sftp-server
+    ports:
+      - "2222:22"  # Puerto SFTP
+    volumes:
+      - ./uploads:/home/testuser/upload  # Directorio principal de archivos
+      - ./scripts:/opt/scripts          # Scripts de procesamiento
+      - ./container_data:/opt/data       # Datos del contenedor
+    environment:
+      - SFTP_USERS=testuser:testpass:1001  # Usuario:Contraseña:UID
+    command: >
+      sh -c "
+        # Crear usuario y configurar permisos
+        adduser -D -u 1001 testuser &&
+        echo 'testuser:testpass' | chpasswd &&
+        
+        # Crear estructura de directorios
+        mkdir -p /home/testuser/upload/backup &&
+        mkdir -p /home/testuser/upload/rejected &&
+        mkdir -p /home/testuser/upload/output &&
+        
+        # Configurar permisos básicos
+        chown -R testuser:testuser /home/testuser &&
+        chmod 755 /home/testuser/upload &&
+        
+        # Iniciar servidor SSH/SFTP
+        exec /usr/sbin/sshd -D -e
+      "
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "nc -z localhost 22 || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+volumes:
+  uploads:
+  container_data:
